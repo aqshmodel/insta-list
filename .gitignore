@@ -1,0 +1,27 @@
+# Environment & Secrets
+.env
+credentials.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Runtime files
+process.lock
+process_log.txt
+jobs.txt
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# docs
+docs/

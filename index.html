@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    
+    <!-- SEO対策 -->
+    <title>営業リスト自動生成ツール List Generator</title>
+    <meta name="description" content="Google Mapsから店舗情報を抽出し、Instagramアカウントを特定。営業リスト作成を劇的に効率化するツール。">
+    <meta name="keywords" content="営業リスト作成, Instagram収集, 店舗データ抽出, 自動化ツール">
+    <link rel="canonical" href="https://insta-list.aqsh.co.jp/">
+    
+    <!-- SNS表示用 (OGP) -->
+    <meta property="og:title" content="Insta List Generator">
+    <meta property="og:description" content="営業リスト作成を1クリックで。Instagramアカウント特定機能付き。">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://insta-list.aqsh.co.jp/">
+    <meta property="og:site_name" content="Daimon Inc. Tools">
+
+    <style>
+        :root {
+            --primary-color: #333;
+            --accent-color: #007bff;
+            --sheet-color: #21a366;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --sub-text-color: #666;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* 初期状態では中身を隠す */
+        #main-content { display: none; width: 100%; max-width: 480px; padding: 20px; }
+
+        .container {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            padding: 30px;
+        }
+
+        /* パスワード入力画面のスタイル */
+        #auth-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-color); display: flex; justify-content: center; align-items: center; z-index: 1000;
+        }
+
+        h1 { font-size: 20px; text-align: center; margin-bottom: 25px; }
+        label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; color: var(--sub-text-color); }
+        
+        input[type="text"], input[type="password"] {
+            width: 100%; padding: 14px; font-size: 16px; border: 1px solid #ddd;
+            border-radius: 8px; box-sizing: border-box; margin-bottom: 20px;
+        }
+
+        button {
+            width: 100%; padding: 15px; font-size: 16px; font-weight: 700;
+            color: #fff; background-color: var(--primary-color); border: none;
+            border-radius: 8px; cursor: pointer;
+        }
+
+        .btn-link {
+            display: block; width: 100%; text-align: center; margin-top: 15px; padding: 12px;
+            font-size: 14px; font-weight: 600; border-radius: 8px; text-decoration: none; box-sizing: border-box;
+        }
+        .btn-status { color: #555; background-color: #fff; border: 1px solid #ddd; }
+        .btn-sheet { color: #fff; background-color: var(--sheet-color); }
+        .btn-ig-update { color: #fff; background-color: #8e44ad; border: none; cursor: pointer; }
+        .btn-ig-update:disabled { opacity: 0.6; cursor: not-allowed; }
+        .update-msg { font-size: 12px; text-align: center; margin-top: 8px; min-height: 18px; }
+
+        .info-section { margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; font-size: 13px; color: var(--sub-text-color); }
+        footer { margin-top: 30px; font-size: 11px; color: #999; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <!-- パスワード入力用オーバーレイ -->
+    <div id="auth-overlay">
+        <div class="container" style="width: 90%; max-width: 350px;">
+            <h1 style="margin-bottom:15px;">認証</h1>
+            <p style="font-size:12px; color:#666; text-align:center; margin-bottom:20px;">パスワードを入力してください</p>
+            <input type="password" id="pass-input" placeholder="Password">
+            <button onclick="checkPassword()">ログイン</button>
+            <p id="error-msg" style="color:red; font-size:12px; margin-top:10px; text-align:center; display:none;"></p>
+        </div>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <div id="main-content">
+        <div class="container">
+            <h1>LIST GENERATOR</h1>
+            
+            <form action="https://aqsh.co.jp/cgi-bin/insta-list/request.py" method="POST" id="request-form">
+                <label for="keyword">検索キーワード</label>
+                <input type="text" id="keyword" name="keyword" placeholder="例：盛岡 居酒屋" required>
+                <!-- パスワードも隠しデータとして送信する設定 -->
+                <input type="hidden" name="web_password" id="hidden-pass">
+                
+                <button type="submit">リスト作成を予約する</button>
+            </form>
+
+            <a href="https://aqsh.co.jp/cgi-bin/insta-list/status.py" class="btn-link btn-status">処理状況を確認する</a>
+
+            <button onclick="triggerIgUpdate()" id="ig-update-btn" class="btn-link btn-ig-update">過去リストのInstagram情報を取得</button>
+            <p id="ig-update-msg" class="update-msg"></p>
+            
+            <a href="https://docs.google.com/spreadsheets/d/1T8ZPSAe5mOZ-ESDwGQxIGgx7i11xBGLhw1vOqLWIXng/edit?usp=sharing" target="_blank" class="btn-link btn-sheet">
+                スプレッドシートを開く ↗
+            </a>
+
+            <div class="info-section">
+                <ul>
+                    <li>「地域 + 業種」で検索してください。</li>
+                    <li>完了まで数分〜数十分かかる場合があります。</li>
+                </ul>
+            </div>
+        </div>
+        <footer>
+            &copy; <span id="year"></span> <a href="https://aqsh.co.jp/" target="_blank" style="color:#999; text-decoration:none;">Daimon Inc.</a>
+        </footer>
+    </div>
+
+    <script>
+        document.getElementById('year').textContent = new Date().getFullYear();
+
+        const AUTH_KEY = 'insta_search_token';
+
+        // ページ読み込み時に実行
+        window.onload = function() {
+            const savedPass = localStorage.getItem(AUTH_KEY);
+            if (savedPass) {
+                showContent(savedPass);
+            }
+        };
+
+        // パスワード確認
+        async function checkPassword() {
+            const pass = document.getElementById('pass-input').value;
+            const errorMsg = document.getElementById('error-msg');
+
+            // サーバーへ確認
+            const formData = new FormData();
+            formData.append('password', pass);
+
+            try {
+                const response = await fetch('https://aqsh.co.jp/cgi-bin/insta-list/auth.py', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    localStorage.setItem(AUTH_KEY, pass);
+                    showContent(pass);
+                } else {
+                    errorMsg.innerText = result.message;
+                    errorMsg.style.display = 'block';
+                }
+            } catch (e) {
+                alert('認証サーバーに接続できませんでした。');
+            }
+        }
+
+        // 認証成功後の表示
+        function showContent(pass) {
+            document.getElementById('auth-overlay').style.display = 'none';
+            document.getElementById('main-content').style.display = 'block';
+            document.getElementById('hidden-pass').value = pass; // フォーム送信時にパスワードを添える
+        }
+
+        // 過去リストのInstagram情報一括取得
+        async function triggerIgUpdate() {
+            const btn = document.getElementById('ig-update-btn');
+            const msg = document.getElementById('ig-update-msg');
+            const pass = localStorage.getItem(AUTH_KEY);
+
+            if (!pass) { msg.style.color = '#d9534f'; msg.textContent = '認証が必要です。ページを再読み込みしてください。'; return; }
+
+            btn.disabled = true;
+            btn.textContent = '⏳ 処理を開始中...';
+            msg.textContent = '';
+
+            const formData = new FormData();
+            formData.append('password', pass);
+
+            try {
+                const response = await fetch('https://aqsh.co.jp/cgi-bin/insta-list/trigger_update.py', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    msg.style.color = '#21a366';
+                    msg.textContent = '✅ ' + result.message;
+                } else {
+                    msg.style.color = '#d9534f';
+                    msg.textContent = '❌ ' + result.message;
+                }
+            } catch (e) {
+                msg.style.color = '#d9534f';
+                msg.textContent = '❌ サーバーに接続できませんでした。';
+            }
+
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.textContent = '過去リストのInstagram情報を取得';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
